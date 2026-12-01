@@ -37,7 +37,7 @@ function html({ lg, ayar, firma, fiyat, donem, kayitlar, sig }) {
     body += `<tr class="st"><td></td><td>${esc(T.tip[tip])} — ${T.subt}</td><td></td><td class="r">${n2(top[tip].mp)}</td><td></td><td class="r">${n2(top[tip].tl)}</td></tr>`;
   }
   const holes = kayitlar.reduce((a, k) => a + (Number(k.adet) || 0), 0);
-  let h = `<div class="pg ks">${hd}<h1>${T.t(esc(donem.no))}</h1><div class="no">${T.per(fmt(donem.bas), donem.son ? fmt(donem.son) : T.open)}</div>
+  let h = `<div class="pg ks">${hd}<h1>${T.t(esc(donem.ad || donem.no))}</h1><div class="no">${T.per(fmt(donem.bas), donem.son ? fmt(donem.son) : T.open)}</div>
     <table class="info">${row(T.obj, ayar.proje)}${row(T.cust, ayar.isveren)}${row(T.gp, ayar.firma)}${row(T.sub, firma.ad)}${row(T.dog, firma.sozlesme)}</table>
     ${satir.length ? `<table class="kt"><thead><tr><th>${T.pos}</th><th>${T.name}</th><th>${T.unit}</th><th>${T.qty}</th><th>${T.price}</th><th>${T.sum}</th></tr></thead><tbody>${body}
       <tr class="tt"><td></td><td>${T.tot}</td><td></td><td class="r">${n2(top.mp)}</td><td></td><td class="r">${n2(top.tl)}</td></tr></tbody></table>` : `<div class="box">${T.empty}</div>`}

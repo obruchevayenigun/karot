@@ -11,7 +11,7 @@ import {
 import { firebaseConfig } from "./firebase-config.js";
 import { t, getLang, setLang, durN, rolN, tipN } from "./i18n.js";
 import { pickPhotos, saveAndShare, onBackButton, exitApp, registerSW, showIosHint } from "./native.js";
-import { BANTLAR, ALITEQ_FIYAT, CAPLAR, KALINLIKLAR, bantIdx, kalemNo, kalemAd, fiyatOf, mpOf, r2, donemOf, hesapla, ksAd } from "./data.js";
+import { BANTLAR, ALITEQ_FIYAT, CAPLAR, KALINLIKLAR, bantIdx, kalemNo, kalemAd, fiyatOf, mpOf, r2, donemOf, hesapla, ksAd, ksSort } from "./data.js";
 registerSW();
 
 /* ---------- yardımcılar ---------- */
@@ -200,7 +200,7 @@ function renderSelects() {
   const ff = $("#fFirm"); if (ff) { ff.innerHTML = `<option value="">${esc(t("allFirm"))}</option>` + firmList(true).map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join(""); ff.value = S.firm; }
   const fd = $("#fDn");
   if (fd) {
-    const ds = S.donem.filter((d) => !S.firm || d.firmaId === S.firm).sort((a, b) => (a.firmaId || "").localeCompare(b.firmaId || "") || (b.no || 0) - (a.no || 0));
+    const ds = S.donem.filter((d) => !S.firm || d.firmaId === S.firm).sort((a, b) => (a.firmaId || "").localeCompare(b.firmaId || "") || ksSort(b, a));
     const multi = new Set(ds.map((d) => d.firmaId)).size > 1;
     fd.innerHTML = `<option value="">${esc(t("allDonem"))}</option>` + ds.map((d) => `<option value="${esc(d._id)}">${esc(ksAd(d))}${multi || isStaff() ? " · " + esc(firmAd(d.firmaId)) : ""} (${fmt(d.bas)}–${d.son ? fmt(d.son) : "…"})</option>`).join("") + `<option value="-">${esc(t("noDonem"))}</option>`;
     if (S.dn && S.dn !== "-" && !ds.some((d) => d._id === S.dn)) S.dn = "";
@@ -422,7 +422,7 @@ function openKs() {
 }
 function renderKs() {
   const fid = S.ksFirm, firma = S.firms[fid];
-  const ds = S.donem.filter((d) => d.firmaId === fid).sort((a, b) => (b.no || 0) - (a.no || 0));
+  const ds = S.donem.filter((d) => d.firmaId === fid).sort((a, b) => ksSort(b, a));
   const fk = S.items.filter((k) => k.firmaId === fid), onay = fk.filter((k) => k.durum === "onay");
   const out = onay.filter((k) => !donemOf(k, ds)).length;
   const fiyat = S.fiyat[fid];
@@ -447,12 +447,14 @@ function renderKs() {
 }
 function openKsEdit(id) {
   const d = id ? S.donem.find((x) => x._id === id) : null, fid = S.ksFirm;
-  const ds = S.donem.filter((x) => x.firmaId === fid).sort((a, b) => (b.no || 0) - (a.no || 0)), last = ds[0];
+  const ds = S.donem.filter((x) => x.firmaId === fid && !x.elle).sort((a, b) => ksSort(b, a)), last = ds[0];
   const first = S.items.filter((k) => k.firmaId === fid && k.durum !== "red" && !donemOf(k, ds)).map((k) => k.tarih).sort()[0];
   const nx = (s) => { if (!s) return today(); const x = new Date(s + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
   openSheet(`${bar(t("ksEdit") + " · " + firmAd(fid), `<button class="primary" type="button" data-a="ksSave" ${d ? `data-id="${esc(d._id)}"` : ""}>${esc(t("save"))}</button>`)}
   <div class="form">
     <label>${esc(t("ksNo"))}<input id="kNo" type="number" inputmode="numeric" min="1" value="${esc(d?.no ?? (last ? (last.no || 0) + 1 : 1))}"></label>
+    <label>${esc(t("ksAdL"))}<input id="kAd" value="${esc(d?.ad || "")}" placeholder="${esc(t("ksAdPh"))}"></label>
+    ${d?.elle ? `<p class="note">${esc(t("ksElleNote"))}</p>` : ""}
     <div class="row"><label>${esc(t("ksBas"))}<input id="kBas" type="date" value="${esc(d?.bas || (last?.son ? nx(last.son) : first || today()))}"></label>
     <label>${esc(t("ksSon"))}<input id="kSon" type="date" value="${esc(d ? d.son || "" : today())}"></label></div>
     ${d && isAdmin() ? `<button type="button" class="danger" data-a="ksDel" data-id="${esc(d._id)}">${esc(t("ksDel"))}</button>` : ""}
@@ -462,9 +464,10 @@ async function ksSave(id) {
   const no = parseInt($("#kNo").value, 10), bas = $("#kBas").value, son = $("#kSon").value || "";
   if (!(no > 0) || !bas) return toast(t("needDate"));
   if (son && son < bas) return toast(t("ksBadDates"));
-  const clash = S.donem.some((x) => x._id !== id && x.firmaId === S.ksFirm && x.bas <= (son || "9999") && bas <= (x.son || "9999"));
+  const me = id ? S.donem.find((x) => x._id === id) : null;
+  const clash = !me?.elle && S.donem.some((x) => x._id !== id && !x.elle && x.firmaId === S.ksFirm && x.bas <= (son || "9999") && bas <= (x.son || "9999"));
   if (clash) return toast(t("ksOverlap"));
-  const data = { firmaId: S.ksFirm, no, bas, son, guncelleme: new Date().toISOString() };
+  const data = { firmaId: S.ksFirm, no, bas, son, ad: $("#kAd").value.trim(), guncelleme: new Date().toISOString() };
   await commitSoft(id ? updateDoc(doc(db, "donem", id), data) : setDoc(doc(collection(db, "donem")), { ...data, olusturan: S.profile.ad || "" }));
   closeSheet("sheet2"); toast(t("saved"));
 }
@@ -563,10 +566,32 @@ async function topluImport(input) {
     const JSZip = (await import("jszip")).default;
     const z = await JSZip.loadAsync(file);
     const js = JSON.parse(await z.file("kayitlar.json").async("string"));
-    const have = new Set(S.items.map((k) => k._id));
-    const yeni = js.kayitlar.filter((r) => !have.has(r.id)).sort((a, b) => a.tarih.localeCompare(b.tarih) || a.kaynakNo - b.kaynakNo);
+    // Dosya başka firmanınsa durdur (Aliteq verisi Albur'a, Albur verisi Aliteq'e girmesin)
+    const norm = (x) => String(x || "").toUpperCase().replace(/[^A-ZА-ЯЁ0-9]/g, "");
+    if (js.firmaAd && !norm(S.firms[fid]?.ad).includes(norm(js.firmaAd))) { log(t("impWrongFirm", [js.firmaAd, S.firms[fid]?.ad || ""])); toast(t("impWrongFirm", [js.firmaAd, S.firms[fid]?.ad || ""])); importing = false; return; }
+    // КС dönemleri (varsa): firma + anahtar ile sabit kimlik; yoksa oluştur, varsa tarihlerini güncelle
+    const dId = (key) => fid + "-" + key;
+    for (const d of js.donemler || []) {
+      const ex = S.donem.find((x) => x._id === dId(d.key));
+      const data = { firmaId: fid, no: d.no, ad: d.ad || "", bas: d.bas, son: d.son || "", elle: !!d.elle, guncelleme: new Date().toISOString() };
+      if (!ex) await setDoc(doc(db, "donem", dId(d.key)), { ...data, olusturan: S.profile.ad || "" });
+      else if (ex.bas !== d.bas || (ex.son || "") !== (d.son || "") || !!ex.elle !== !!d.elle) await updateDoc(doc(db, "donem", dId(d.key)), { bas: d.bas, son: d.son || "", elle: !!d.elle });
+    }
+    if (js.donemler?.length) log(t("impDonem", js.donemler.length));
+    const have = new Map(S.items.map((k) => [k._id, k]));
+    // Var olan kayıtlarda yalnız КС atamasını güncelle
+    const upd = js.kayitlar.filter((r) => have.has(r.id) && ((have.get(r.id).donemId || "") !== (r.donemKey ? dId(r.donemKey) : "") || (have.get(r.id).ksEtiket || "") !== (r.ksEtiket || "")));
+    for (let i = 0; i < upd.length; i += 400) {
+      const b = writeBatch(db);
+      upd.slice(i, i + 400).forEach((r) => b.update(doc(db, "karot", r.id), { donemId: r.donemKey ? dId(r.donemKey) : "", ksEtiket: r.ksEtiket || "" }));
+      await b.commit();
+    }
+    if (upd.length) log(t("impUpd", upd.length));
+    const eksik = js.kayitlar.filter((r) => !have.has(r.id) && r.foto && !z.file("foto/" + r.foto + ".jpg"));
+    if (eksik.length) log(t("impNoPhoto", eksik.length));
+    const yeni = js.kayitlar.filter((r) => !have.has(r.id) && !eksik.includes(r)).sort((a, b) => a.tarih.localeCompare(b.tarih) || a.kaynakNo - b.kaynakNo);
     log(t("impStart", [js.kayitlar.length, js.kayitlar.length - yeni.length]));
-    if (!yeni.length) { importing = false; return; }
+    if (!yeni.length) { log(t("impDone", 0)); importing = false; return; }
     const c = await getDoc(doc(db, "config", "counter")); const n0 = c.exists() ? c.data().n : 0;
     await setDoc(doc(db, "config", "counter"), { n: n0 + yeni.length });
     const now = new Date().toISOString(), me = S.profile.ad || S.user.email;
@@ -582,7 +607,7 @@ async function topluImport(input) {
           b.set(doc(db, "karot", r.id, "foto", pid), { d: full });
         }
         b.set(ref, { tarih: r.tarih, firmaId: fid, korpus: r.korpus, sekcia: r.sekcia, etaj: r.etaj, tip: r.tip, cap: r.cap, kalinlik: r.kalinlik, adet: r.adet, mp: r.mp,
-          yer: r.yer || "", not: r.not_ || "", ksEtiket: r.ksEtiket || "", kaynakNo: r.kaynakNo || 0, kaynak: js.kaynak || "ice-aktarma", fotolar, no: n0 + i + j + 1,
+          yer: r.yer || "", not: r.not_ || "", ksEtiket: r.ksEtiket || "", donemId: r.donemKey ? dId(r.donemKey) : "", kaynakNo: r.kaynakNo || 0, kaynak: js.kaynak || "ice-aktarma", fotolar, no: n0 + i + j + 1,
           durum: "onay", acan: S.user.uid, acanAd: me, onaylayan: me, onayT: now, olusturma: now, guncelleme: now, gecmis: [{ t: now, k: "new", u: me, n: t("impHist") }] });
       }
       await b.commit(); done += Math.min(12, yeni.length - i);

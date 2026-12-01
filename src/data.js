@@ -41,8 +41,10 @@ export const r2 = (x) => Math.round((Number(x) || 0) * 100) / 100;
 export const mpOf = (k) => r2((Number(k.kalinlik) || 0) * (Number(k.adet) || 0));
 
 // Kayıt hangi КС dönemine düşer (tarihe göre, aynı firma)
+// Kayıt elle bir döneme atanmışsa (donemId) o; değilse tarihine göre (elle dönemler tarihle eşleşmez)
 export function donemOf(k, donemler) {
-  return donemler.find((d) => d.firmaId === k.firmaId && d.bas && k.tarih >= d.bas && (!d.son || k.tarih <= d.son)) || null;
+  if (k.donemId) return donemler.find((d) => d._id === k.donemId) || null;
+  return donemler.find((d) => !d.elle && d.firmaId === k.firmaId && d.bas && k.tarih >= d.bas && (!d.son || k.tarih <= d.son)) || null;
 }
 
 // Onaylı kayıtlardan kalem bazında miktar özeti: { "P|3": m.p. , ... }
@@ -69,4 +71,5 @@ export function hesapla(kayitlar, fiyat) {
   top.mp = r2(top.P.mp + top.S.mp); top.tl = r2(top.P.tl + top.S.tl);
   return { satir, top };
 }
-export const ksAd = (d) => "КС-" + (d?.no ?? "?");
+export const ksAd = (d) => d?.ad || "КС-" + (d?.no ?? "?");
+export const ksSort = (a, b) => (a.bas || "").localeCompare(b.bas || "") || (a.no || 0) - (b.no || 0);

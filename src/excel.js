@@ -1,6 +1,6 @@
 // Firma bazında hakediş Excel'i: Toplam Özet + her КС dönemi + Реестр (tüm kayıtlar)
 import { Sheet, workbook, xlDate, ref } from "./xlsx.js";
-import { TIPLER, TIP_RU, BANTLAR, kalemNo, kalemAd, fiyatOf, ozetle, donemOf, mpOf, bantIdx, ksAd, r2 } from "./data.js";
+import { TIPLER, TIP_RU, BANTLAR, kalemNo, kalemAd, fiyatOf, ozetle, donemOf, mpOf, bantIdx, ksAd, ksSort, r2 } from "./data.js";
 
 const DUR_RU = { bekliyor: "На проверке", onay: "Принято", red: "Отклонено" };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -52,7 +52,7 @@ function kalemBlok(sh, r0, fiyat, cols, { sadeceDolu = false, totCols = null } =
 
 export async function firmaExcel({ firma, fiyat, donemler, kayitlar, ayar }) {
   const onayli = kayitlar.filter((k) => k.durum === "onay");
-  const ds = donemler.slice().sort((a, b) => (a.no || 0) - (b.no || 0));
+  const ds = donemler.slice().sort(ksSort);
   const per = ds.map((d) => ({ d, list: onayli.filter((k) => donemOf(k, [d])) }));
   const disarda = onayli.filter((k) => !donemOf(k, ds));
   const sheets = [];
@@ -69,7 +69,7 @@ export async function firmaExcel({ firma, fiyat, donemler, kayitlar, ayar }) {
   const cols = [];
   per.forEach(({ d, list }, i) => {
     const qc = 4 + i * 2, tc = qc + 1;
-    oz.set(H, qc, `${ksAd(d)}  (Hakediş №${d.no})`, "th"); oz.set(H, tc, "", "th"); oz.merge(H, qc, H, tc);
+    oz.set(H, qc, d.ad ? d.ad : `${ksAd(d)}  (Hakediş №${d.no})`, "th"); oz.set(H, tc, "", "th"); oz.merge(H, qc, H, tc);
     oz.set(H + 1, qc, xlDate(d.bas), "date"); oz.set(H + 1, tc, "", "th"); oz.merge(H + 1, qc, H + 1, tc);
     oz.set(H + 2, qc, d.son ? xlDate(d.son) : "açık / открыт", d.son ? "date" : "tdc"); oz.set(H + 2, tc, "", "th"); oz.merge(H + 2, qc, H + 2, tc);
     oz.set(H + 3, qc, "Miktar", "th"); oz.set(H + 3, tc, "Tutar", "th");
@@ -95,7 +95,7 @@ export async function firmaExcel({ firma, fiyat, donemler, kayitlar, ayar }) {
   /* --- Her КС dönemi --- */
   for (const { d, list } of per) {
     const s = new Sheet(ksAd(d)); s.lastCol = 6; s.landscape = false;
-    s.set(0, 0, `${ksAd(d)}  |  Hakediş №${d.no}  |  ${firma.ad} — Алмазное бурение`, "title");
+    s.set(0, 0, `${ksAd(d)}${d.ad ? "" : `  |  Hakediş №${d.no}`}  |  ${firma.ad} — Алмазное бурение`, "title");
     s.set(1, 0, "Dönem başlangıcı / Начало периода", "b"); s.set(1, 3, xlDate(d.bas), "dateb");
     s.set(2, 0, "Dönem sonu / Конец периода", "b"); s.set(2, 3, d.son ? xlDate(d.son) : "открыт", d.son ? "dateb" : "b");
     s.set(3, 0, `Принятых записей: ${list.length} · отверстий: ${list.reduce((a, k) => a + (Number(k.adet) || 0), 0)}`, "note");
