@@ -579,7 +579,15 @@ async function topluImport(input) {
       else if (ex.bas !== d.bas || (ex.son || "") !== (d.son || "") || !!ex.elle !== !!d.elle) await updateDoc(doc(db, "donem", dId(d.key)), { bas: d.bas, son: d.son || "", elle: !!d.elle });
     }
     if (js.donemler?.length) log(t("impDonem", js.donemler.length));
-    const have = new Map(S.items.map((k) => [k._id, k]));
+    // Dosyanın yerine geçtiği eski kayıtlar (ör. Aliteq КС-7 tarihsiz delik listesi) silinir
+    const sil = (js.sil || []).filter((id) => S.items.some((k) => k._id === id && k.firmaId === fid));
+    for (let i = 0; i < sil.length; i += 400) {
+      const b = writeBatch(db);
+      sil.slice(i, i + 400).forEach((id) => { (S.items.find((k) => k._id === id)?.fotolar || []).forEach((p) => b.delete(doc(db, "karot", id, "foto", p.id))); b.delete(doc(db, "karot", id)); });
+      await b.commit();
+    }
+    if (sil.length) log(t("impSil", sil.length));
+    const have = new Map(S.items.filter((k) => !sil.includes(k._id)).map((k) => [k._id, k]));
     // Var olan kayıtlarda yalnız КС atamasını güncelle
     const upd = js.kayitlar.filter((r) => have.has(r.id) && ((have.get(r.id).donemId || "") !== (r.donemKey ? dId(r.donemKey) : "") || (have.get(r.id).ksEtiket || "") !== (r.ksEtiket || "")));
     for (let i = 0; i < upd.length; i += 400) {
