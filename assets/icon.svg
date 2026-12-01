@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#23262b"/><stop offset="1" stop-color="#0b0c0e"/></linearGradient>
+    <linearGradient id="beton" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9a9da1"/><stop offset="0.5" stop-color="#7d8085"/><stop offset="1" stop-color="#5f6267"/></linearGradient>
+    <linearGradient id="kolon" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7c838c"/><stop offset="0.35" stop-color="#e9edf1"/><stop offset="0.7" stop-color="#a9b0b8"/><stop offset="1" stop-color="#5d636b"/></linearGradient>
+    <linearGradient id="tac" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d737b"/><stop offset="0.28" stop-color="#f2f5f8"/><stop offset="0.55" stop-color="#b8bfc7"/><stop offset="1" stop-color="#4e545b"/></linearGradient>
+    <linearGradient id="sari" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd23f"/><stop offset="0.55" stop-color="#ffb400"/><stop offset="1" stop-color="#e39400"/></linearGradient>
+    <linearGradient id="koyu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3f46"/><stop offset="1" stop-color="#1c1f23"/></linearGradient>
+    <radialGradient id="glow" cx="0.42" cy="0.45" r="0.6"><stop offset="0" stop-color="#ffb400" stop-opacity="0.16"/><stop offset="1" stop-color="#ffb400" stop-opacity="0"/></radialGradient>
+    <filter id="gol" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.55"/></filter>
+    <pattern id="doku" width="46" height="46" patternUnits="userSpaceOnUse">
+      <circle cx="9" cy="11" r="3" fill="#000" opacity="0.18"/><circle cx="31" cy="27" r="2" fill="#000" opacity="0.2"/><circle cx="21" cy="40" r="2.5" fill="#fff" opacity="0.12"/><circle cx="40" cy="6" r="1.8" fill="#fff" opacity="0.14"/>
+    </pattern>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+  <!-- sarı kavis -->
+  <path d="M -40 470 C 150 300, 420 190, 760 170" fill="none" stroke="#ffb400" stroke-width="14" stroke-linecap="round" opacity="0.95"/>
+  <path d="M -40 520 C 140 370, 360 270, 620 238" fill="none" stroke="#ffb400" stroke-width="5" stroke-linecap="round" opacity="0.45"/>
+  <!-- beton perde -->
+  <rect x="760" y="0" width="264" height="1024" fill="url(#beton)"/>
+  <rect x="760" y="0" width="264" height="1024" fill="url(#doku)"/>
+  <rect x="760" y="0" width="10" height="1024" fill="#000" opacity="0.35"/>
+  <!-- delik -->
+  <ellipse cx="770" cy="585" rx="46" ry="128" fill="#15171a"/>
+  <ellipse cx="776" cy="585" rx="30" ry="108" fill="#0a0b0c"/>
+  <g filter="url(#gol)">
+    <!-- taban -->
+    <path d="M 150 842 L 600 842 L 630 878 L 120 878 Z" fill="url(#koyu)"/>
+    <rect x="150" y="826" width="450" height="20" rx="4" fill="#2c3036"/>
+    <rect x="150" y="870" width="480" height="8" fill="#ffb400"/>
+    <!-- kolon -->
+    <rect x="262" y="150" width="62" height="690" rx="8" fill="url(#kolon)"/>
+    <rect x="300" y="150" width="10" height="690" fill="#000" opacity="0.18"/>
+    <rect x="252" y="138" width="82" height="26" rx="6" fill="#2c3036"/>
+    <!-- destek -->
+    <path d="M 324 840 L 324 700 L 430 840 Z" fill="#2c3036"/>
+    <!-- kol -->
+    <path d="M 300 440 L 120 300" stroke="#c9ced4" stroke-width="20" stroke-linecap="round"/>
+    <rect x="70" y="262" width="96" height="40" rx="20" transform="rotate(38 118 282)" fill="#1b1d21"/>
+    <!-- hortum -->
+    <path d="M 260 560 C 170 600, 150 700, 200 830" fill="none" stroke="#1b1d21" stroke-width="16" stroke-linecap="round"/>
+    <path d="M 260 560 C 170 600, 150 700, 200 830" fill="none" stroke="#3a3f46" stroke-width="16" stroke-dasharray="4 8" stroke-linecap="round"/>
+    <!-- kızak -->
+    <rect x="236" y="410" width="190" height="120" rx="14" fill="url(#koyu)"/>
+    <circle cx="288" cy="470" r="22" fill="#2c3036" stroke="#c9ced4" stroke-width="6"/>
+    <!-- motor -->
+    <rect x="380" y="300" width="210" height="250" rx="30" fill="url(#sari)"/>
+    <rect x="380" y="300" width="210" height="58" rx="30" fill="#ffe27a" opacity="0.55"/>
+    <rect x="404" y="384" width="160" height="12" rx="6" fill="#000" opacity="0.18"/>
+    <rect x="404" y="410" width="160" height="12" rx="6" fill="#000" opacity="0.18"/>
+    <rect x="404" y="436" width="160" height="12" rx="6" fill="#000" opacity="0.18"/>
+    <rect x="430" y="245" width="110" height="62" rx="16" fill="url(#sari)"/>
+    <!-- şanzıman / mil -->
+    <rect x="430" y="540" width="120" height="90" rx="12" fill="url(#koyu)"/>
+    <rect x="550" y="560" width="40" height="50" rx="6" fill="#5d636b"/>
+    <!-- karot tacı -->
+    <rect x="585" y="512" width="190" height="146" fill="url(#tac)"/>
+    <ellipse cx="585" cy="585" rx="22" ry="73" fill="#8e959d"/>
+    <rect x="752" y="506" width="24" height="158" rx="4" fill="#ffb400"/>
+    <g fill="#fff7d6"><rect x="756" y="520" width="16" height="16" rx="3"/><rect x="756" y="556" width="16" height="16" rx="3"/><rect x="756" y="592" width="16" height="16" rx="3"/><rect x="756" y="628" width="16" height="16" rx="3"/></g>
+  </g>
+  <!-- toz -->
+  <g fill="#c9ccd0">
+    <circle cx="742" cy="700" r="6"/><circle cx="716" cy="728" r="4"/><circle cx="752" cy="742" r="5"/><circle cx="700" cy="760" r="3"/><circle cx="732" cy="782" r="4"/>
+    <circle cx="742" cy="470" r="4"/><circle cx="716" cy="448" r="3"/><circle cx="728" cy="420" r="3"/>
+  </g>
+</svg>
