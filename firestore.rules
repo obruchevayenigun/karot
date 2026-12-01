@@ -19,8 +19,10 @@ service cloud.firestore {
     // Taşeronun girebileceği alanlar
     function tasFields() { return ['tarih', 'firmaId', 'korpus', 'sekcia', 'etaj', 'tip', 'cap', 'kalinlik', 'adet', 'mp', 'yer', 'not', 'fotolar', 'guncelleme', 'durum', 'gecmis', 'no']; }
     function validKarot(d) {
-      return d.cap is number && d.cap > 0 && d.kalinlik is number && d.kalinlik > 0 && d.kalinlik <= 3
-        && d.adet is int && d.adet > 0 && d.tip in ['P', 'S'] && d.tarih is string && d.firmaId is string;
+      return d.tip in ['P', 'S'] && d.tarih is string && d.firmaId is string
+        && ((d.cap is number && d.cap > 0 && d.kalinlik is number && d.kalinlik > 0 && d.kalinlik <= 3 && d.adet is int && d.adet > 0)
+            // Kalem özeti (içe aktarılan hakediş toplamı): metraj doğrudan mp
+            || (d.get('ozet', false) == true && d.mp is number && d.mp > 0 && d.bant is int));
     }
 
     // İlk kurulum: config/setup yoksa, ilk giren kişi kendini admin yapar (tek seferlik).
@@ -92,7 +94,8 @@ service cloud.firestore {
             && request.resource.data.firmaId == myFirm()
             && request.resource.data.acan == request.auth.uid
             && request.resource.data.durum == 'bekliyor'
-            && !('onaylayan' in request.resource.data)));
+            && !('onaylayan' in request.resource.data)
+            && !('ozet' in request.resource.data)));
       allow update: if (isStaff() && validKarot(request.resource.data))
         // Taşeron: onaylanmamış kendi firma kaydını düzeltebilir; tekrar "bekliyor"a döner. Numara sadece boşsa verilir.
         || (isTaseron()

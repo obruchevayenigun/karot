@@ -1,6 +1,6 @@
 // Firma bazında hakediş Excel'i: Toplam Özet + her КС dönemi + Реестр (tüm kayıtlar)
 import { Sheet, workbook, xlDate, ref } from "./xlsx.js";
-import { TIPLER, TIP_RU, BANTLAR, kalemNo, kalemAd, fiyatOf, ozetle, donemOf, mpOf, bantIdx, ksAd, ksSort, r2 } from "./data.js";
+import { TIPLER, TIP_RU, BANTLAR, kalemNo, kalemAd, fiyatOf, ozetle, donemOf, mpOf, bantIdx, kBant, ksAd, ksSort, r2 } from "./data.js";
 
 const DUR_RU = { bekliyor: "На проверке", onay: "Принято", red: "Отклонено" };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -116,9 +116,10 @@ export async function firmaExcel({ firma, fiyat, donemler, kayitlar, ayar }) {
     const r = 3 + i, d = donemOf(k, ds), tip = k.tip === "S" ? "S" : "P";
     rg.set(r, 0, k.no ? "К-" + String(k.no).padStart(3, "0") : "", "tdc");
     rg.set(r, 1, xlDate(k.tarih), "date"); rg.set(r, 2, k.korpus || "", "tdc"); rg.set(r, 3, k.sekcia || "", "tdc"); rg.set(r, 4, k.etaj || "", "tdc");
-    rg.set(r, 5, TIP_RU[tip], "td"); rg.set(r, 6, Number(k.cap) || 0, "tdc");
-    const a = rg.set(r, 7, Number(k.kalinlik) || 0, "thk"), b = rg.set(r, 8, Number(k.adet) || 0, "tdc");
-    rg.set(r, 9, mpOf(k), "num", `${a}*${b}`); rg.set(r, 10, kalemNo(tip, bantIdx(k.cap, fiyat)), "tdc");
+    rg.set(r, 5, TIP_RU[tip], "td");
+    if (k.ozet) { rg.set(r, 6, "Ø " + BANTLAR[kBant(k, fiyat)].k, "tdc"); rg.set(r, 7, "", "thk"); rg.set(r, 8, "", "tdc"); rg.set(r, 9, mpOf(k), "num"); }
+    else { rg.set(r, 6, Number(k.cap) || 0, "tdc"); const a = rg.set(r, 7, Number(k.kalinlik) || 0, "thk"), b = rg.set(r, 8, Number(k.adet) || 0, "tdc"); rg.set(r, 9, mpOf(k), "num", `${a}*${b}`); }
+    rg.set(r, 10, kalemNo(tip, kBant(k, fiyat)), "tdc");
     rg.set(r, 11, k.yer || "", "td"); rg.set(r, 12, d ? ksAd(d) : "", "tdc"); rg.set(r, 13, DUR_RU[k.durum] || k.durum, "tdc");
     rg.set(r, 14, k.acanAd || "", "td"); rg.set(r, 15, k.onaylayan || "", "td"); rg.set(r, 16, [k.not, k.redNot && "Отклонено: " + k.redNot].filter(Boolean).join(" · "), "td");
   });

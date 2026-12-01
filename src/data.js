@@ -38,7 +38,9 @@ export const kalemNo = (tip, bi) => (tip === "S" ? 14 : 1) + bi;
 export const kalemAd = (tip, bi) => `Сверление отверстий ${BANTLAR[bi].ad} мм в ж/б (${TIP_RU_LONG[tip]})`;
 export const fiyatOf = (fiyat, tip, bi) => { const v = fiyat?.[tip]?.[bi]; return typeof v === "number" && v > 0 ? v : 0; };
 export const r2 = (x) => Math.round((Number(x) || 0) * 100) / 100;
-export const mpOf = (k) => r2((Number(k.kalinlik) || 0) * (Number(k.adet) || 0));
+// Kalem özeti kaydı (ozet): delik listesi yok, metraj doğrudan mp alanında
+export const mpOf = (k) => (k.ozet ? r2(k.mp) : r2((Number(k.kalinlik) || 0) * (Number(k.adet) || 0)));
+export const kBant = (k, fiyat) => (k.ozet && Number.isInteger(k.bant) ? k.bant : bantIdx(k.cap, fiyat));
 
 // Kayıt hangi КС dönemine düşer (tarihe göre, aynı firma)
 // Kayıt elle bir döneme atanmışsa (donemId) o; değilse tarihine göre (elle dönemler tarihle eşleşmez)
@@ -51,7 +53,7 @@ export function donemOf(k, donemler) {
 export function ozetle(kayitlar, fiyat) {
   const m = {};
   for (const k of kayitlar) {
-    const key = (k.tip === "S" ? "S" : "P") + "|" + bantIdx(k.cap, fiyat);
+    const key = (k.tip === "S" ? "S" : "P") + "|" + kBant(k, fiyat);
     m[key] = r2((m[key] || 0) + mpOf(k));
   }
   return m;

@@ -11,7 +11,7 @@ import {
 import { firebaseConfig } from "./firebase-config.js";
 import { t, getLang, setLang, durN, rolN, tipN } from "./i18n.js";
 import { pickPhotos, saveAndShare, onBackButton, exitApp, registerSW, showIosHint } from "./native.js";
-import { BANTLAR, ALITEQ_FIYAT, CAPLAR, KALINLIKLAR, bantIdx, kalemNo, kalemAd, fiyatOf, mpOf, r2, donemOf, hesapla, ksAd, ksSort } from "./data.js";
+import { BANTLAR, ALITEQ_FIYAT, CAPLAR, KALINLIKLAR, bantIdx, kBant, kalemNo, kalemAd, fiyatOf, mpOf, r2, donemOf, hesapla, ksAd, ksSort } from "./data.js";
 registerSW();
 
 /* ---------- yardımcılar ---------- */
@@ -249,8 +249,8 @@ function renderList() {
     const th = (k.fotolar || [])[0]?.th;
     return `<button class="item d-${esc(k.durum)}" type="button" data-a="det" data-id="${esc(k._id)}">
       ${th && th.startsWith("data:image/") ? `<img class="thumb" src="${esc(th)}" alt="">` : `<div class="thumb cap">Ø${esc(k.cap)}</div>`}
-      <div><h3>${esc(noStr(k))} · Ø${esc(k.cap)} · ${esc(tipN(k.tip))}</h3>
-      <div class="meta"><span><b>${nf(k.kalinlik, String(k.kalinlik).split(".")[1]?.length > 2 ? 3 : 2)} м × ${esc(k.adet)} = ${nf(mpOf(k))} м.п.</b></span><span>${esc(yerStr(k))}</span></div>
+      <div><h3>${esc(noStr(k))} · ${k.ozet ? "Ø " + esc(BANTLAR[kBant(k)].k) : "Ø" + esc(k.cap)} · ${esc(tipN(k.tip))}</h3>
+      <div class="meta"><span><b>${k.ozet ? `${esc(t("ozetKayit"))} = ${nf(mpOf(k))} м.п.` : `${nf(k.kalinlik, String(k.kalinlik).split(".")[1]?.length > 2 ? 3 : 2)} м × ${esc(k.adet)} = ${nf(mpOf(k))} м.п.`}</b></span><span>${esc(yerStr(k))}</span></div>
       <div class="meta mt"><span class="dur">${esc(durN(k.durum))}</span><span>${esc(fmt(k.tarih))}</span>${isStaff() ? `<span>${esc(firmAd(k.firmaId))}</span>` : ""}
       ${k._pending ? `<span class="pend">${esc(t("pending"))}</span>` : ""}</div></div></button>`;
   }).join("") + (rows.length > LIM ? `<button type="button" class="wide" data-a="more">+ ${rows.length - LIM}</button>` : "");
@@ -370,15 +370,16 @@ function renderDet() {
   const k = S.items.find((x) => x._id === curId), s = $("#sheet");
   if (!k) { s.classList.remove("on"); return; }
   const st = isStaff(), tas = isTas(), own = tas && k.durum !== "onay";
-  const bi = bantIdx(k.cap, S.fiyat[k.firmaId]), f = fiyatOf(S.fiyat[k.firmaId], k.tip === "S" ? "S" : "P", bi), dn = donemOf(k, S.donem);
+  const bi = kBant(k, S.fiyat[k.firmaId]), f = fiyatOf(S.fiyat[k.firmaId], k.tip === "S" ? "S" : "P", bi), dn = donemOf(k, S.donem);
   let action = "";
   if (st) action = D.mode === "red"
     ? `<div class="sigbox"><label>${esc(t("rejectNote"))}<textarea id="redNot" rows="2"></textarea></label><div class="pdfrow"><button type="button" data-a="mode2" data-m="">${esc(t("cancel"))}</button><button class="primary" type="button" data-a="doRed">${esc(t("reject"))}</button></div></div>`
     : `<div class="pdfrow">${k.durum !== "onay" ? `<button class="ok" type="button" data-a="doOnay">${esc(t("approve"))}</button>` : "<span></span>"}${k.durum !== "red" ? `<button type="button" data-a="mode2" data-m="red">${esc(t("reject"))}</button>` : "<span></span>"}</div>`;
   if (own && k.durum === "red") action += `<button class="primary wide" type="button" data-a="edit">${esc(t("resubmit"))}</button>`;
-  s.innerHTML = `${bar(noStr(k), st || own ? `<button type="button" data-a="edit">${esc(t("edit"))}</button>` : "")}
+  s.innerHTML = `${bar(noStr(k), (st || own) && !k.ozet ? `<button type="button" data-a="edit">${esc(t("edit"))}</button>` : "")}
   <div class="form">
-    <h2>Ø${esc(k.cap)} · ${esc(tipN(k.tip))} · ${nf(mpOf(k))} м.п.</h2>
+    <h2>${k.ozet ? "Ø " + esc(BANTLAR[bi].k) : "Ø" + esc(k.cap)} · ${esc(tipN(k.tip))} · ${nf(mpOf(k))} м.п.</h2>
+    ${k.ozet ? `<div class="pendbox">${esc(t("ozetNote"))}</div>` : ""}
     ${k._pending ? `<div class="pendbox">${esc(t("pendingLong"))}</div>` : ""}
     ${k.durum === "red" && k.redNot ? `<div class="redbox"><b>${esc(t("redNot"))}:</b> ${esc(k.redNot)}</div>` : ""}
     <dl class="kv">
@@ -387,8 +388,8 @@ function renderDet() {
       <dt>${esc(t("firm"))}</dt><dd>${esc(firmAd(k.firmaId))}</dd>
       <dt>${esc(t("korpus"))} / ${esc(t("sekcia"))} / ${esc(t("etaj"))}</dt><dd>${esc(k.korpus || "—")} / ${esc(k.sekcia || "—")} / ${esc(k.etaj || "—")}</dd>
       ${k.yer ? `<dt>${esc(t("yer"))}</dt><dd>${esc(k.yer)}</dd>` : ""}
-      <dt>${esc(t("cap"))}</dt><dd>Ø${esc(k.cap)}</dd>
-      <dt>${esc(t("kalinlik"))}</dt><dd>${esc(k.kalinlik)} м × ${esc(k.adet)} = <b>${nf(mpOf(k))} м.п.</b></dd>
+      ${k.ozet ? `<dt>${esc(t("mpCalc"))}</dt><dd><b>${nf(mpOf(k))} м.п.</b></dd>` : `<dt>${esc(t("cap"))}</dt><dd>Ø${esc(k.cap)}</dd>
+      <dt>${esc(t("kalinlik"))}</dt><dd>${esc(k.kalinlik)} м × ${esc(k.adet)} = <b>${nf(mpOf(k))} м.п.</b></dd>`}
       <dt>${esc(t("kalem"))}</dt><dd>${kalemNo(k.tip === "S" ? "S" : "P", bi)} · ${esc(kalemAd(k.tip === "S" ? "S" : "P", bi))}</dd>
       ${canMoney() ? `<dt>${esc(t("tutar"))}</dt><dd>${f ? `${esc(rub(f))} × ${nf(mpOf(k))} = <b>${esc(rub(mpOf(k) * f))}</b>` : `<span class="muted">${esc(t("noPriceSet"))}</span>`}</dd>` : ""}
       <dt>${esc(t("acan"))}</dt><dd>${esc(k.acanAd || "—")} · ${esc(fmtDT(k.olusturma))}</dd>
@@ -607,7 +608,7 @@ async function topluImport(input) {
           b.set(doc(db, "karot", r.id, "foto", pid), { d: full });
         }
         b.set(ref, { tarih: r.tarih, firmaId: fid, korpus: r.korpus, sekcia: r.sekcia, etaj: r.etaj, tip: r.tip, cap: r.cap, kalinlik: r.kalinlik, adet: r.adet, mp: r.mp,
-          yer: r.yer || "", not: r.not_ || "", ksEtiket: r.ksEtiket || "", donemId: r.donemKey ? dId(r.donemKey) : "", kaynakNo: r.kaynakNo || 0, kaynak: js.kaynak || "ice-aktarma", fotolar, no: n0 + i + j + 1,
+          yer: r.yer || "", not: r.not_ || "", ...(r.ozet ? { ozet: true, bant: r.bant, kalemAd: r.kalemAd || "" } : {}), ksEtiket: r.ksEtiket || "", donemId: r.donemKey ? dId(r.donemKey) : "", kaynakNo: r.kaynakNo || 0, kaynak: js.kaynak || "ice-aktarma", fotolar, no: n0 + i + j + 1,
           durum: "onay", acan: S.user.uid, acanAd: me, onaylayan: me, onayT: now, olusturma: now, guncelleme: now, gecmis: [{ t: now, k: "new", u: me, n: t("impHist") }] });
       }
       await b.commit(); done += Math.min(12, yeni.length - i);
