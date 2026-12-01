@@ -12,6 +12,8 @@ service cloud.firestore {
     function isStaff() { return active() && me().rol in ['admin', 'sef']; }
     function isTaseron() { return active() && me().rol == 'taseron'; }
     function myFirm() { return me().firmaId; }
+    // Taşeron firma yöneticisi: hakediş (КС), fiyat ve tutarları görür
+    function isTasYonetici() { return isTaseron() && me().get('yonetici', false) == true; }
     function setupPath() { return /databases/$(database)/documents/config/setup; }
     function karotPath(id) { return /databases/$(database)/documents/karot/$(id); }
     // Taşeronun girebileceği alanlar
@@ -57,7 +59,7 @@ service cloud.firestore {
                 || (request.resource.data.rol == 'sef' && request.resource.data.firmaId is string
                     && (request.resource.data.firmaId == ''
                         || exists(/databases/$(database)/documents/firmalar/$(request.resource.data.firmaId)))))
-            && request.resource.data.keys().hasOnly(['ad', 'gorev', 'email', 'rol', 'firmaId', 'aktif', 'basvuru', 'olusturma']));
+            && request.resource.data.keys().hasOnly(['ad', 'gorev', 'email', 'rol', 'firmaId', 'aktif', 'basvuru', 'yoneticiTalep', 'olusturma']));
       allow update: if isAdmin()
         || (signedIn() && request.auth.uid == uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ad', 'gorev', 'dil']));
@@ -69,9 +71,9 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Firma birim fiyatları: taşeron yalnız kendi firmasınınkini görür
+    // Firma birim fiyatları: yalnız Енигюн ve taşeronun kendi firma yöneticisi görür
     match /fiyat/{firmaId} {
-      allow read: if isStaff() || (isTaseron() && myFirm() == firmaId);
+      allow read: if isStaff() || (isTasYonetici() && myFirm() == firmaId);
       allow write: if isAdmin();
     }
 

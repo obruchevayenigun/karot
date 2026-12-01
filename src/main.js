@@ -98,6 +98,8 @@ const stopSubs = () => { subs.forEach((f) => f()); subs = []; mainStarted = ""; 
 const isStaff = () => ["admin", "sef"].includes(S.profile?.rol);
 const isAdmin = () => S.profile?.rol === "admin";
 const isTas = () => S.profile?.rol === "taseron";
+// Para (fiyat, tutar, КС) görebilen: Енигюн personeli ve taşeron firma yöneticisi
+const canMoney = () => isStaff() || (isTas() && S.profile?.yonetici === true);
 const firmList = (all) => Object.entries(S.firms).map(([id, f]) => ({ id, ...f })).filter((f) => all || f.aktif !== false).sort((a, b) => (a.ad || "").localeCompare(b.ad || ""));
 const karotFirms = () => firmList().filter((f) => !f.bizim);
 const firmAd = (id) => S.firms[id]?.ad || t("noFirm");
@@ -143,25 +145,22 @@ function viewSetup() {
     <button class="primary wide" type="button" data-a="doSetup">${esc(t("setupBtn"))}</button>
     <button type="button" class="link" data-a="logout">${esc(t("logout"))}</button>`);
 }
-let R_OWN = "";
 async function viewRegister() {
   viewLoading();
   let firms = [];
-  try { const q = await getDocs(collection(db, "firmalar")); firms = q.docs.map((d) => ({ id: d.id, ...d.data() })).filter((f) => f.aktif !== false).sort((a, b) => (a.ad || "").localeCompare(b.ad || "")); } catch {}
-  const own = firms.filter((f) => f.bizim);
-  R_OWN = own.length === 1 ? own[0].id : "";
+  try { const q = await getDocs(collection(db, "firmalar")); firms = q.docs.map((d) => ({ id: d.id, ...d.data() })).filter((f) => f.aktif !== false).sort((a, b) => (b.bizim ? 1 : 0) - (a.bizim ? 1 : 0) || (a.ad || "").localeCompare(b.ad || "")); } catch {}
+  S.regFirms = firms;
   viewSimple(t("regTitle"), `<p>${esc(t("regText"))}</p>
     <label>${esc(t("adSoyad"))}<input id="rAd" value="${esc(S.pendingName || "")}"></label>
     <label>${esc(t("gorev"))}<input id="rGorev" placeholder="${esc(t("phGorev"))}"></label>
-    <label>${esc(t("regRole"))}<select id="rRol"><option value="taseron">${esc(t("regRoleTas"))}</option><option value="sef">${esc(t("regRoleSef"))}</option></select></label>
-    <label id="rFirmWrap">${esc(t("firm"))}<select id="rFirma"><option value="">${esc(t("chooseFirm"))}</option>${firms.filter((f) => !f.bizim).map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join("")}</select></label>
-    <div id="rOwn" class="note" hidden>${esc(t("firm"))}: <b>${esc(own.map((f) => f.ad).join(", "))}</b></div>
+    <label>${esc(t("regKurum"))}<select id="rFirma"><option value="">${esc(t("chooseFirm"))}</option>${firms.map((f) => `<option value="${esc(f.id)}">${esc(t("personeli", f.ad))}</option>`).join("")}</select></label>
+    <label class="check" id="rYonWrap" hidden><input type="checkbox" id="rYon"> ${esc(t("regYon"))}</label>
     ${firms.length ? "" : `<p class="note">${esc(t("regNoFirms"))}</p>`}
     <p class="note">${esc(t("regRoleNote"))}</p>
     <button class="primary wide" type="button" data-a="doRegister">${esc(t("regSend"))}</button>
     <button type="button" class="link" data-a="logout">${esc(t("logout"))}</button>`);
-  const sync = () => { const sef = $("#rRol").value === "sef"; $("#rFirmWrap").style.display = sef ? "none" : ""; $("#rOwn").hidden = !(sef && own.length); };
-  $("#rRol").addEventListener("change", sync); sync();
+  const sync = () => { const f = firms.find((x) => x.id === $("#rFirma").value); $("#rYonWrap").hidden = !f || !!f.bizim; };
+  $("#rFirma").addEventListener("change", sync); sync();
 }
 function viewNoAccess(inactive) {
   viewSimple(t("noAccessTitle"), `<p>${esc(inactive ? t("inactiveText") : t("noAccessText"))}</p><p class="muted">${esc(S.user?.email || "")}</p>
@@ -177,7 +176,7 @@ function viewMain() {
       <div><h1>${esc(t("appName"))}</h1><div class="sub" id="hsub">${subTxt()}</div></div>
     </div>
     <div class="hbtns">
-      <button type="button" class="blue" data-a="ks">${esc(t("ksBtn"))}</button>
+      ${canMoney() ? `<button type="button" class="blue" data-a="ks">${esc(t("ksBtn"))}</button>` : ""}
       <button type="button" data-a="profile">${esc(t("profile"))}</button>
       ${isAdmin() ? `<button type="button" data-a="admin">${esc(t("adminPanel"))}<span class="badge" id="pendBadge" hidden></span></button>` : ""}
     </div>
@@ -195,7 +194,7 @@ function viewMain() {
   <button class="primary fab" type="button" data-a="new">${esc(t("newBtn"))}</button>`;
   renderSelects(); renderList(); drawBadge();
 }
-const subTxt = () => esc(S.profile.ad || S.user.email) + " · " + esc(rolN(S.profile.rol)) + (S.profile.firmaId && S.firms[S.profile.firmaId] ? " · " + esc(S.firms[S.profile.firmaId].ad) : "");
+const subTxt = () => esc(S.profile.ad || S.user.email) + " · " + esc(rolN(S.profile.rol)) + (isTas() && S.profile.yonetici ? " (" + esc(t("yonShort")) + ")" : "") + (S.profile.firmaId && S.firms[S.profile.firmaId] ? " · " + esc(S.firms[S.profile.firmaId].ad) : "");
 function renderSelects() {
   const hs = $("#hsub"); if (hs) hs.innerHTML = subTxt();
   const ff = $("#fFirm"); if (ff) { ff.innerHTML = `<option value="">${esc(t("allFirm"))}</option>` + firmList(true).map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join(""); ff.value = S.firm; }
@@ -305,7 +304,7 @@ function calc() {
   const cap = num($("#fCap").value), kal = num($("#fKal").value), ad = num($("#fAdet").value);
   if (!(cap > 0)) { el.innerHTML = ""; return; }
   const fid = formFirm(), bi = bantIdx(cap, S.fiyat[fid]), mp = kal > 0 && ad > 0 ? r2(kal * ad) : 0;
-  const f = fiyatOf(S.fiyat[fid], F.tip, bi), canPrice = isStaff() || isTas();
+  const f = fiyatOf(S.fiyat[fid], F.tip, bi), canPrice = canMoney();
   el.innerHTML = `<div><span class="muted">${esc(t("kalem"))}:</span> <b>${kalemNo(F.tip, bi)}</b> · ${esc(kalemAd(F.tip, bi))}</div>
     <div class="big2">${esc(t("mpCalc"))}: <b>${mp ? nf(mp) : "—"} м.п.</b>${canPrice && fid ? ` · ${f ? `${esc(rub(f))}/м.п. → <b>${esc(rub(mp * f))}</b>` : `<span class="muted">${esc(t("noPriceSet"))}</span>`}` : ""}</div>`;
 }
@@ -391,7 +390,7 @@ function renderDet() {
       <dt>${esc(t("cap"))}</dt><dd>Ø${esc(k.cap)}</dd>
       <dt>${esc(t("kalinlik"))}</dt><dd>${esc(k.kalinlik)} м × ${esc(k.adet)} = <b>${nf(mpOf(k))} м.п.</b></dd>
       <dt>${esc(t("kalem"))}</dt><dd>${kalemNo(k.tip === "S" ? "S" : "P", bi)} · ${esc(kalemAd(k.tip === "S" ? "S" : "P", bi))}</dd>
-      <dt>${esc(t("tutar"))}</dt><dd>${f ? `${esc(rub(f))} × ${nf(mpOf(k))} = <b>${esc(rub(mpOf(k) * f))}</b>` : `<span class="muted">${esc(t("noPriceSet"))}</span>`}</dd>
+      ${canMoney() ? `<dt>${esc(t("tutar"))}</dt><dd>${f ? `${esc(rub(f))} × ${nf(mpOf(k))} = <b>${esc(rub(mpOf(k) * f))}</b>` : `<span class="muted">${esc(t("noPriceSet"))}</span>`}</dd>` : ""}
       <dt>${esc(t("acan"))}</dt><dd>${esc(k.acanAd || "—")} · ${esc(fmtDT(k.olusturma))}</dd>
       ${k.onaylayan && k.durum === "onay" ? `<dt>${esc(t("onaylayan"))}</dt><dd>${esc(k.onaylayan)} · ${esc(fmtDT(k.onayT))}</dd>` : ""}
       ${k.not ? `<dt>${esc(t("not"))}</dt><dd class="pre">${esc(k.not)}</dd>` : ""}
@@ -416,6 +415,7 @@ async function setDurum(k, durum, note) {
 
 /* ---------- КС (hakediş) ---------- */
 function openKs() {
+  if (!canMoney()) return;
   if (isTas()) S.ksFirm = S.profile.firmaId;
   else if (!S.ksFirm || !S.firms[S.ksFirm]) S.ksFirm = S.firm || karotFirms()[0]?.id || "";
   $("#sheet").dataset.kind = "ks"; renderKs(); $("#sheet").classList.add("on"); $("#sheet").scrollTop = 0;
@@ -573,7 +573,7 @@ function renderAdmin() {
     const us = S.users.slice().sort((a, b) => (b.basvuru && b.aktif === false) - (a.basvuru && a.aktif === false) || (a.ad || "").localeCompare(b.ad || ""));
     body = `<button class="primary wide" type="button" data-a="userForm">${esc(t("addUser"))}</button>
       <div class="rows">${us.map((u) => `<button type="button" class="urow ${u.aktif === false ? "off" : ""}" data-a="userForm" data-id="${esc(u.id)}">
-        <b>${esc(u.ad || "—")}</b><span>${esc(u.email || "")}</span><span class="tag">${esc(rolN(u.rol))}${u.firmaId ? " · " + esc(S.firms[u.firmaId]?.ad || "") : ""}</span>${u.basvuru && u.aktif === false ? `<span class="tag wait">${esc(t("waitApprove"))}</span>` : u.aktif === false ? `<span class="tag off">${esc(t("passive"))}</span>` : ""}</button>`).join("")}</div>`;
+        <b>${esc(u.ad || "—")}</b><span>${esc(u.email || "")}</span><span class="tag">${esc(rolN(u.rol))}${u.firmaId ? " · " + esc(S.firms[u.firmaId]?.ad || "") : ""}${u.yonetici ? " · " + esc(t("yonShort")) : ""}</span>${u.basvuru && u.aktif === false ? `<span class="tag wait">${esc(t("waitApprove"))}</span>` : u.aktif === false ? `<span class="tag off">${esc(t("passive"))}</span>` : ""}</button>`).join("")}</div>`;
   } else if (adminTab === "firms") {
     body = `<p class="note">${esc(t("firmsNote"))}</p>
       <div class="addrow"><input id="newFirm" placeholder="${esc(t("phFirm"))}"><button class="primary" type="button" data-a="addFirm">${esc(t("add"))}</button></div>
@@ -625,13 +625,15 @@ function openUserForm(id) {
     <label>${esc(t("gorev"))}<input id="uGorev" value="${esc(u?.gorev || "")}" placeholder="${esc(t("phGorev"))}"></label>
     <label>${esc(t("rol"))}<select id="uRol">${["sef", "taseron", "admin"].map((r) => `<option value="${r}">${esc(rolN(r))}</option>`).join("")}</select></label>
     <label id="uFirmWrap">${esc(t("firm"))}<select id="uFirma"><option value="">${esc(t("chooseFirm"))}</option>${karotFirms().map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join("")}</select></label>
+    <label class="check" id="uYonWrap"><input type="checkbox" id="uYon" ${u?.yonetici ? "checked" : ""}> ${esc(t("yonetici"))}</label>
+    ${u?.yoneticiTalep && !u.yonetici ? `<div class="pendbox">${esc(t("yonTalep"))}</div>` : ""}
     <p class="note">${esc(t("rolesNote"))}</p>
     ${u?.basvuru && u.aktif === false ? `<div class="pendbox">${esc(t("approveNote"))}</div><button class="ok wide" type="button" data-a="approveUser" data-id="${esc(u.id)}">${esc(t("approve2"))}</button>` : ""}
     ${u ? `<label class="check"><input type="checkbox" id="uAktif" ${u.aktif !== false ? "checked" : ""}> ${esc(t("activeUser"))}</label>
            <button type="button" data-a="resetUser" data-email="${esc(u.email)}">${esc(t("sendReset"))}</button>` : ""}
   </div>`, "sheet2", "user");
   $("#uRol").value = u?.rol || "sef"; $("#uFirma").value = u?.firmaId || "";
-  const sync = () => ($("#uFirmWrap").style.display = $("#uRol").value === "taseron" ? "" : "none");
+  const sync = () => { const tas = $("#uRol").value === "taseron"; $("#uFirmWrap").style.display = tas ? "" : "none"; $("#uYonWrap").style.display = tas ? "" : "none"; };
   $("#uRol").addEventListener("change", sync); sync();
 }
 async function saveUser(id, btn, approve = false) {
@@ -639,7 +641,7 @@ async function saveUser(id, btn, approve = false) {
   const ownId = firmList().find((f) => f.bizim)?.id || "";
   const firmaId = rol === "taseron" ? $("#uFirma").value : rol === "sef" ? (prev?.firmaId && S.firms[prev.firmaId]?.bizim ? prev.firmaId : ownId) : "";
   if (rol === "taseron" && !firmaId) return toast(t("needFirm"));
-  const data = { ad: $("#uAd").value.trim(), gorev: $("#uGorev").value.trim(), rol, firmaId };
+  const data = { ad: $("#uAd").value.trim(), gorev: $("#uGorev").value.trim(), rol, firmaId, yonetici: rol === "taseron" && $("#uYon").checked };
   if (!navigator.onLine) return toast(t("needOnline"));
   btn.disabled = true;
   try {
@@ -672,7 +674,7 @@ function retryMain(e) {
   retryTimer = setTimeout(() => { retryTimer = null; if (S.user && S.profile) { mainStarted = ""; startMain(); } }, 3000);
 }
 function startMain() {
-  const key = S.user.uid + S.profile.rol + (S.profile.firmaId || "");
+  const key = S.user.uid + S.profile.rol + (S.profile.firmaId || "") + (S.profile.yonetici ? "y" : "");
   if (mainStarted === key) { viewMain(); return; }
   stopSubs(); mainStarted = key; S.ready = false; S.items = []; S.donem = []; S.fiyat = {};
   const mine = S.profile.firmaId || "-";
@@ -680,7 +682,7 @@ function startMain() {
   subs.push(onSnapshot(collection(db, "firmalar"), (s) => { S.firms = Object.fromEntries(s.docs.map((d) => [d.id, d.data()])); refresh(); if (sheetOpen("admin")) renderAdmin(); }, retryMain));
   subs.push(onSnapshot(doc(db, "config", "ayar"), (s) => { S.ayar = s.exists() ? s.data() : {}; }, retryMain));
   if (isStaff()) subs.push(onSnapshot(collection(db, "fiyat"), (s) => { S.fiyat = Object.fromEntries(s.docs.map((d) => [d.id, d.data()])); refresh(); }, retryMain));
-  else subs.push(onSnapshot(doc(db, "fiyat", mine), (s) => { S.fiyat = s.exists() ? { [mine]: s.data() } : {}; refresh(); }, () => {}));
+  else if (canMoney()) subs.push(onSnapshot(doc(db, "fiyat", mine), (s) => { S.fiyat = s.exists() ? { [mine]: s.data() } : {}; refresh(); }, () => {}));
   subs.push(onSnapshot(isStaff() ? collection(db, "donem") : query(collection(db, "donem"), where("firmaId", "==", mine)), (s) => { S.donem = s.docs.map((d) => ({ ...d.data(), _id: d.id })); refresh(); }, retryMain));
   subs.push(onSnapshot(isStaff() ? collection(db, "karot") : query(collection(db, "karot"), where("firmaId", "==", mine)), { includeMetadataChanges: true }, (s) => {
     S.items = s.docs.map((d) => ({ ...d.data(), _id: d.id, _pending: d.metadata.hasPendingWrites }));
@@ -710,7 +712,7 @@ function watchProfile(u) {
       else viewNoAccess(true);
       return;
     }
-    const k = S.user.uid + S.profile.rol + (S.profile.firmaId || "");
+    const k = S.user.uid + S.profile.rol + (S.profile.firmaId || "") + (S.profile.yonetici ? "y" : "");
     if (!sheetOpen("form") || k !== mainStarted) startMain();
   }, () => viewNoAccess(false));
 }
@@ -742,11 +744,12 @@ const A = {
     } catch (e) { toast(t("errGeneric") + " (" + (e.code || "") + ")"); el.disabled = false; }
   },
   async doRegister(el) {
-    const rol = $("#rRol").value === "sef" ? "sef" : "taseron", ad = $("#rAd").value.trim(), firmaId = rol === "sef" ? R_OWN : $("#rFirma").value;
+    const firmaId = $("#rFirma").value, f = (S.regFirms || []).find((x) => x.id === firmaId), ad = $("#rAd").value.trim();
     if (!ad) { $("#rAd").focus(); return toast(t("needName")); }
-    if (rol === "taseron" && !firmaId) return toast(t("needFirm"));
+    if (!f) return toast(t("needFirm"));
+    const rol = f.bizim ? "sef" : "taseron";
     el.disabled = true;
-    try { await setDoc(doc(db, "users", S.user.uid), { ad, gorev: $("#rGorev").value.trim(), email: S.user.email, rol, firmaId, aktif: false, basvuru: true, olusturma: new Date().toISOString() }); toast(t("regSent")); }
+    try { await setDoc(doc(db, "users", S.user.uid), { ad, gorev: $("#rGorev").value.trim(), email: S.user.email, rol, firmaId, aktif: false, basvuru: true, yoneticiTalep: rol === "taseron" && $("#rYon").checked, olusturma: new Date().toISOString() }); toast(t("regSent")); }
     catch (e) { toast(t("errGeneric") + " (" + (e.code || "") + ")"); el.disabled = false; }
   },
   async logout() { closeSheet("sheet2"); closeSheet("sheet"); stopSubs(); usersUnsub?.(); usersUnsub = null; profileUnsub?.(); profileUnsub = null; await signOut(auth); },
