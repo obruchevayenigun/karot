@@ -103,6 +103,11 @@ const canMoney = () => isStaff() || (isTas() && S.profile?.yonetici === true);
 const firmList = (all) => Object.entries(S.firms).map(([id, f]) => ({ id, ...f })).filter((f) => all || f.aktif !== false).sort((a, b) => (a.ad || "").localeCompare(b.ad || ""));
 const karotFirms = () => firmList().filter((f) => !f.bizim);
 const firmAd = (id) => S.firms[id]?.ad || t("noFirm");
+// Aliteq için kayıtlı fiyat listesi yoksa sözleşme fiyatları (hakediş tablosu) kullanılır
+const isAliteq = (f) => /АЛИТЕК|ALITEQ|ALİTEQ|ALITEK/i.test(f?.ad || "");
+function fiyatVarsayilan() {
+  for (const [id, f] of Object.entries(S.firms)) if (isAliteq(f) && !S.fiyat[id]) S.fiyat[id] = { ...ALITEQ_FIYAT, varsayilan: true };
+}
 
 /* ---------- kabuk ---------- */
 const app = $("#app");
@@ -760,7 +765,7 @@ function startMain() {
   if (mainStarted === key) { viewMain(); return; }
   stopSubs(); mainStarted = key; S.ready = false; S.items = []; S.donem = []; S.fiyat = {};
   const mine = S.profile.firmaId || "-";
-  const refresh = () => { renderSelects(); renderList(); if (sheetOpen("ks")) renderKs(); if (sheetOpen("det") && !D.mode) renderDet(); if (sheetOpen("form")) calc(); };
+  const refresh = () => { fiyatVarsayilan(); renderSelects(); renderList(); if (sheetOpen("ks")) renderKs(); if (sheetOpen("det") && !D.mode) renderDet(); if (sheetOpen("form")) calc(); };
   subs.push(onSnapshot(collection(db, "firmalar"), (s) => { S.firms = Object.fromEntries(s.docs.map((d) => [d.id, d.data()])); refresh(); if (sheetOpen("admin")) renderAdmin(); }, retryMain));
   subs.push(onSnapshot(doc(db, "config", "ayar"), (s) => { S.ayar = s.exists() ? s.data() : {}; }, retryMain));
   if (isStaff()) subs.push(onSnapshot(collection(db, "fiyat"), (s) => { S.fiyat = Object.fromEntries(s.docs.map((d) => [d.id, d.data()])); refresh(); }, retryMain));
