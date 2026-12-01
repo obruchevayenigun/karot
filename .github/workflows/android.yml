@@ -1,0 +1,111 @@
+name: Android APK + iPhone web
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["firestore.rules", "README.md"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Paketleri kur
+        run: npm install
+
+      - name: Firebase ayarı girilmiş mi?
+        run: |
+          if grep -q "BURAYA" src/firebase-config.js; then
+            echo "::error::src/firebase-config.js dosyasına Firebase bilgilerini yapıştırmadın (README 2. adım)."
+            exit 1
+          fi
+
+      - name: Web kodunu derle
+        run: npm run build
+
+      - name: Android projesini oluştur
+        run: npx cap add android
+
+      - name: İzinler ve sürüm numarası
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n</manifest>#' $M
+          G=android/app/build.gradle
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" $G
+          sed -i "s/versionName \"[^\"]*\"/versionName \"1.0.${{ github.run_number }}\"/" $G
+          grep -n "versionCode\|versionName" $G
+
+      - name: Uygulama ikonu (Обручева 30, uyarlanabilir ikon dahil)
+        run: |
+          RES=android/app/src/main/res
+          rm -f $RES/drawable-v24/ic_launcher_foreground.xml $RES/drawable-anydpi-v24/ic_launcher_foreground.xml $RES/drawable/ic_launcher_background.xml
+          cp -r android-res/* $RES/
+          ls $RES/mipmap-anydpi-v26 $RES/mipmap-xxxhdpi
+
+      - run: npx cap sync android
+
+      - name: APK derle
+        run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+
+      - name: Sabit anahtarla imzala (güncellemeler eski sürümün üstüne kurulabilsin diye)
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          echo "build-tools: $BT"
+          $BT/apksigner sign --ks ci/debug.keystore --ks-pass pass:android --key-pass pass:android \
+            --ks-key-alias androiddebugkey --out KarotTakip.apk android/app/build/outputs/apk/debug/app-debug.apk
+          $BT/apksigner verify --print-certs KarotTakip.apk | grep -i "SHA-256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KarotTakip-apk
+          path: KarotTakip.apk
+
+      - name: Sürüm sayfasına koy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v1.0.${{ github.run_number }}" KarotTakip.apk \
+            --title "Karot Takip 1.0.${{ github.run_number }}" \
+            --notes "Telefona kurmak için KarotTakip.apk dosyasını indir."
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Web kodunu derle
+        run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: www
+
+  deploy-web:
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
+

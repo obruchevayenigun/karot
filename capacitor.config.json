@@ -1,0 +1,8 @@
+{
+  "appId": "com.obrucheva.karot",
+  "appName": "Karot Takip",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}

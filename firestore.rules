@@ -1,0 +1,118 @@
+rules_version = '2';
+// Karot Takip — Firestore güvenlik kuralları
+// Roller: admin (her şey), sef (kayıt girer/onaylar, КС dönemi açar), taseron (yalnız kendi firmasının kayıtları ve fiyatları)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function userPath(uid) { return /databases/$(database)/documents/users/$(uid); }
+    function me() { return get(userPath(request.auth.uid)).data; }
+    function active() { return signedIn() && exists(userPath(request.auth.uid)) && me().aktif == true; }
+    function isAdmin() { return active() && me().rol == 'admin'; }
+    function isStaff() { return active() && me().rol in ['admin', 'sef']; }
+    function isTaseron() { return active() && me().rol == 'taseron'; }
+    function myFirm() { return me().firmaId; }
+    function setupPath() { return /databases/$(database)/documents/config/setup; }
+    function karotPath(id) { return /databases/$(database)/documents/karot/$(id); }
+    // Taşeronun girebileceği alanlar
+    function tasFields() { return ['tarih', 'firmaId', 'korpus', 'sekcia', 'etaj', 'tip', 'cap', 'kalinlik', 'adet', 'mp', 'yer', 'not', 'fotolar', 'guncelleme', 'durum', 'gecmis', 'no']; }
+    function validKarot(d) {
+      return d.cap is number && d.cap > 0 && d.kalinlik is number && d.kalinlik > 0 && d.kalinlik <= 3
+        && d.adet is int && d.adet > 0 && d.tip in ['P', 'S'] && d.tarih is string && d.firmaId is string;
+    }
+
+    // İlk kurulum: config/setup yoksa, ilk giren kişi kendini admin yapar (tek seferlik).
+    match /config/setup {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && !exists(setupPath())
+        && request.resource.data.admin == request.auth.uid
+        && getAfter(userPath(request.auth.uid)).data.rol == 'admin';
+    }
+    // Kayıt numarası sayacı (К-001 …): her aktif kullanıcı birer birer artırabilir
+    match /config/counter {
+      allow read: if active();
+      allow create: if active() && request.resource.data.n == 1;
+      allow update: if active() && request.resource.data.n == resource.data.n + 1;
+    }
+    // Akt başlığı
+    match /config/ayar {
+      allow read: if active();
+      allow write: if isAdmin();
+    }
+
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && !exists(setupPath()) && existsAfter(setupPath())
+            && request.resource.data.rol == 'admin' && request.resource.data.aktif == true)
+        || (signedIn() && request.auth.uid == uid
+            && exists(setupPath())
+            && request.resource.data.aktif == false
+            && request.resource.data.basvuru == true
+            && ((request.resource.data.rol == 'taseron'
+                 && request.resource.data.firmaId is string
+                 && exists(/databases/$(database)/documents/firmalar/$(request.resource.data.firmaId)))
+                || (request.resource.data.rol == 'sef' && request.resource.data.firmaId is string
+                    && (request.resource.data.firmaId == ''
+                        || exists(/databases/$(database)/documents/firmalar/$(request.resource.data.firmaId)))))
+            && request.resource.data.keys().hasOnly(['ad', 'gorev', 'email', 'rol', 'firmaId', 'aktif', 'basvuru', 'olusturma']));
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ad', 'gorev', 'dil']));
+      allow delete: if isAdmin();
+    }
+
+    match /firmalar/{id} {
+      allow read: if signedIn();   // kayıt olurken firma seçebilmek için (fiyat burada değil)
+      allow write: if isAdmin();
+    }
+
+    // Firma birim fiyatları: taşeron yalnız kendi firmasınınkini görür
+    match /fiyat/{firmaId} {
+      allow read: if isStaff() || (isTaseron() && myFirm() == firmaId);
+      allow write: if isAdmin();
+    }
+
+    // КС dönemleri
+    match /donem/{id} {
+      allow read: if isStaff() || (isTaseron() && resource.data.firmaId == myFirm());
+      allow write: if isStaff();
+    }
+
+    match /karot/{id} {
+      allow read: if isStaff() || (isTaseron() && resource.data.firmaId == myFirm());
+      allow create: if validKarot(request.resource.data) && (
+        (isStaff() && request.resource.data.acan == request.auth.uid)
+        || (isTaseron()
+            && request.resource.data.firmaId == myFirm()
+            && request.resource.data.acan == request.auth.uid
+            && request.resource.data.durum == 'bekliyor'
+            && !('onaylayan' in request.resource.data)));
+      allow update: if (isStaff() && validKarot(request.resource.data))
+        // Taşeron: onaylanmamış kendi firma kaydını düzeltebilir; tekrar "bekliyor"a döner. Numara sadece boşsa verilir.
+        || (isTaseron()
+            && resource.data.firmaId == myFirm()
+            && request.resource.data.firmaId == myFirm()
+            && resource.data.durum in ['bekliyor', 'red']
+            && request.resource.data.durum == 'bekliyor'
+            && validKarot(request.resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(tasFields())
+            && (!('no' in resource.data) || request.resource.data.no == resource.data.no));
+      allow delete: if isAdmin()
+        || (isTaseron() && resource.data.firmaId == myFirm() && resource.data.durum in ['bekliyor', 'red']);
+
+      // Tam boy fotoğraflar
+      match /foto/{fid} {
+        allow read: if isStaff()
+          || (isTaseron() && get(karotPath(id)).data.firmaId == myFirm());
+        allow create: if request.resource.data.d is string && request.resource.data.d.size() < 900000
+          && (isStaff()
+              || (isTaseron() && getAfter(karotPath(id)).data.firmaId == myFirm() && getAfter(karotPath(id)).data.durum == 'bekliyor'));
+        allow delete: if isStaff()
+          || (isTaseron() && get(karotPath(id)).data.firmaId == myFirm() && get(karotPath(id)).data.durum in ['bekliyor', 'red']);
+      }
+    }
+  }
+}
