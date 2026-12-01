@@ -34,8 +34,9 @@ service cloud.firestore {
     // Kayıt numarası sayacı (К-001 …): her aktif kullanıcı birer birer artırabilir
     match /config/counter {
       allow read: if active();
-      allow create: if active() && request.resource.data.n == 1;
-      allow update: if active() && request.resource.data.n == resource.data.n + 1;
+      allow create: if isAdmin() || (active() && request.resource.data.n == 1);
+      allow update: if (isAdmin() && request.resource.data.n is int && request.resource.data.n >= resource.data.n)
+        || (active() && request.resource.data.n == resource.data.n + 1);
     }
     // Akt başlığı
     match /config/ayar {

@@ -549,6 +549,50 @@ async function doKsPdf(d, lg, sig, btn) {
   if (btn) { btn.disabled = false; btn.textContent = old; }
 }
 
+/* ---------- toplu içe aktarma (admin) ---------- */
+let importing = false, IMPLOG = "";
+async function topluImport(input) {
+  const file = input.files?.[0]; input.value = "";
+  const fid = $("#impFirm")?.value;
+  const log = (m) => { IMPLOG += m + "\n"; const el = $("#impLog"); if (el) { el.textContent = IMPLOG; el.scrollTop = el.scrollHeight; } };
+  if (!file || importing) return;
+  if (!fid) return toast(t("needFirm"));
+  if (!navigator.onLine) return toast(t("needOnline"));
+  importing = true;
+  try {
+    const JSZip = (await import("jszip")).default;
+    const z = await JSZip.loadAsync(file);
+    const js = JSON.parse(await z.file("kayitlar.json").async("string"));
+    const have = new Set(S.items.map((k) => k._id));
+    const yeni = js.kayitlar.filter((r) => !have.has(r.id)).sort((a, b) => a.tarih.localeCompare(b.tarih) || a.kaynakNo - b.kaynakNo);
+    log(t("impStart", [js.kayitlar.length, js.kayitlar.length - yeni.length]));
+    if (!yeni.length) { importing = false; return; }
+    const c = await getDoc(doc(db, "config", "counter")); const n0 = c.exists() ? c.data().n : 0;
+    await setDoc(doc(db, "config", "counter"), { n: n0 + yeni.length });
+    const now = new Date().toISOString(), me = S.profile.ad || S.user.email;
+    let done = 0;
+    for (let i = 0; i < yeni.length; i += 12) {
+      const b = writeBatch(db);
+      for (const [j, r] of yeni.slice(i, i + 12).entries()) {
+        const ref = doc(db, "karot", r.id), fotolar = [];
+        if (r.foto && z.file("foto/" + r.foto + ".jpg")) {
+          const th = "data:image/jpeg;base64," + (await z.file("th/" + r.foto + ".jpg").async("base64"));
+          const full = "data:image/jpeg;base64," + (await z.file("foto/" + r.foto + ".jpg").async("base64"));
+          const pid = r.id + "-f"; fotolar.push({ id: pid, th });
+          b.set(doc(db, "karot", r.id, "foto", pid), { d: full });
+        }
+        b.set(ref, { tarih: r.tarih, firmaId: fid, korpus: r.korpus, sekcia: r.sekcia, etaj: r.etaj, tip: r.tip, cap: r.cap, kalinlik: r.kalinlik, adet: r.adet, mp: r.mp,
+          yer: r.yer || "", not: r.not_ || "", ksEtiket: r.ksEtiket || "", kaynakNo: r.kaynakNo || 0, kaynak: js.kaynak || "ice-aktarma", fotolar, no: n0 + i + j + 1,
+          durum: "onay", acan: S.user.uid, acanAd: me, onaylayan: me, onayT: now, olusturma: now, guncelleme: now, gecmis: [{ t: now, k: "new", u: me, n: t("impHist") }] });
+      }
+      await b.commit(); done += Math.min(12, yeni.length - i);
+      log(t("impProg", [done, yeni.length]));
+    }
+    log(t("impDone", done)); toast(t("impDone", done));
+  } catch (e) { console.error(e); log(t("impErr") + " " + (e.code || e.message || e)); }
+  importing = false;
+}
+
 /* ---------- profil ---------- */
 function openProfile() {
   openSheet(`${bar(t("profile"), `<button class="primary" type="button" data-a="saveProfile">${esc(t("save"))}</button>`)}
@@ -587,7 +631,11 @@ function renderAdmin() {
       <label>${esc(t("setFirma"))}<input id="aFirma" value="${esc(S.ayar.firma || "")}" placeholder="ООО «Енигюн»"></label>
       <label>${esc(t("setProje"))}<input id="aProje" value="${esc(S.ayar.proje || "")}" placeholder="ЖК «…», ул. Обручева, 30"></label>
       <label>${esc(t("setIsveren"))}<input id="aIsveren" value="${esc(S.ayar.isveren || "")}" placeholder="ООО «…»"></label>
-      <button class="primary wide" type="button" data-a="saveAyar">${esc(t("save"))}</button>`;
+      <button class="primary wide" type="button" data-a="saveAyar">${esc(t("save"))}</button>
+      <div class="lbl mt">${esc(t("impTitle"))}</div><p class="note">${esc(t("impNote"))}</p>
+      <label>${esc(t("firm"))}<select id="impFirm"><option value="">${esc(t("chooseFirm"))}</option>${karotFirms().map((f) => `<option value="${esc(f.id)}" ${S.impFirm === f.id ? "selected" : ""}>${esc(f.ad)}</option>`).join("")}</select></label>
+      <label class="btnfile">${esc(t("impPick"))}<input id="impFile" type="file" accept=".zip,application/zip" hidden></label>
+      <div id="impLog" class="implog">${esc(IMPLOG)}</div>`;
   }
   $("#sheet").innerHTML = `${bar(t("adminPanel"))}<div class="form"><div class="seg tabs">${tabs}</div>${body}</div>`;
 }
@@ -844,6 +892,8 @@ app.addEventListener("input", (e) => {
   if (id === "fCap") drawCaps();
   if (["fCap", "fKal", "fAdet", "fFirma"].includes(id)) calc();
   if (id === "ksFirm") { S.ksFirm = e.target.value; renderKs(); }
+  if (id === "impFile") topluImport(e.target);
+  if (id === "impFirm") S.impFirm = e.target.value;
 });
 app.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.target.id === "lPass" || e.target.id === "lEmail")) view.querySelector("[data-a=doLogin],[data-a=doCreate]")?.click();
