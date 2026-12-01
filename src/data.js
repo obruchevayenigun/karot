@@ -29,7 +29,7 @@ export const ALITEQ_FIYAT = {
 
 // Sık kullanılan taç (коронка) çapları — formda hızlı seçim
 export const CAPLAR = [52, 62, 72, 82, 92, 102, 112, 122, 132, 142, 152, 162, 172, 182, 202, 225, 250, 300, 350, 400];
-export const KALINLIKLAR = [0.2, 0.22, 0.25, 0.3, 0.4, 0.5];
+export const KALINLIKLAR = [0.2, 0.22, 0.25, 0.3, 0.35, 0.4, 0.5];
 
 // Ø52 delikler varsayılan olarak "82–102" kaleminden sayılır (Aliteq КС uygulaması); firma fiyat listesinde d52:false ile kapatılır.
 export const d52On = (fiyat) => fiyat?.d52 !== false;
