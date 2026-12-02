@@ -224,3 +224,5 @@ label.check{display:flex;align-items:center;gap:10px}label.check input{width:22p
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 14px}
 .prow{display:grid;grid-template-columns:minmax(0,1fr) 110px;align-items:center;gap:8px;font-size:14px}
 .prow input{min-height:40px;text-align:right}
+.kilavuz{margin-top:12px;font-size:13px;color:var(--mute);text-align:center}.kilavuz a{color:inherit;font-weight:600}
+.authbg .kilavuz{color:#cfd5dc}

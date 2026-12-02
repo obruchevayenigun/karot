@@ -125,12 +125,13 @@ const sheetOpen = (kind, id = "sheet") => $("#" + id).classList.contains("on") &
 const bar = (title, right = "") => `<div class="bar"><button type="button" data-a="close">${esc(t("back"))}</button><h2>${esc(title)}</h2>${right || "<span></span>"}</div>`;
 
 /* ---------- giriş ekranları ---------- */
+const kilavuzLinks = () => `<div class="kilavuz">${esc(t("kilavuz"))}: <a href="https://obruchevayenigun.github.io/karot/kilavuz/kilavuz-ru.pdf" target="_blank" rel="noopener">Русский</a> · <a href="https://obruchevayenigun.github.io/karot/kilavuz/kilavuz-tr.pdf" target="_blank" rel="noopener">Türkçe</a> · <a href="https://obruchevayenigun.github.io/karot/kilavuz/kilavuz-uz.pdf" target="_blank" rel="noopener">O‘zbekcha</a></div>`;
 function viewSimple(title, body) {
   view.innerHTML = `<div class="authbg"><div class="auth"><div class="authtop">${langToggle()}</div>
     <div class="hero"><img class="logo" src="img/logo-beyaz.png" alt="Обручева 30">
       <h1 class="t3d">${t("appName").split(" ").map((w) => `<span>${esc(w)}</span>`).join("")}</h1><p class="tagline">${esc(t("tagline"))}</p></div>
     <div class="card">${title ? `<h2>${esc(title)}</h2>` : ""}${body}</div>
-    ${showIosHint() ? `<div class="ioshint">${esc(t("iosHint"))}</div>` : ""}</div></div>`;
+    ${showIosHint() ? `<div class="ioshint">${esc(t("iosHint"))}</div>` : ""}${kilavuzLinks()}</div></div>`;
 }
 const viewLoading = () => viewSimple("", `<p class="muted">${esc(t("loading"))}</p>`);
 function viewLogin() {
@@ -640,6 +641,7 @@ function openProfile() {
     <label>${esc(t("gorev"))}<input id="pGorev" value="${esc(S.profile.gorev || "")}" placeholder="${esc(t("phGorev"))}"></label>
     <p class="note">${esc(t("profileNote"))}</p>
     <dl class="kv"><dt>${esc(t("email"))}</dt><dd>${esc(S.user.email)}</dd><dt>${esc(t("rol"))}</dt><dd>${esc(rolN(S.profile.rol))}</dd>${S.profile.firmaId ? `<dt>${esc(t("firm"))}</dt><dd>${esc(firmAd(S.profile.firmaId))}</dd>` : ""}</dl>
+    ${kilavuzLinks()}
     <button type="button" data-a="resetMine">${esc(t("changePass"))}</button>
     <button type="button" class="danger" data-a="logout">${esc(t("logout"))}</button>
   </div>`, "sheet", "profile");

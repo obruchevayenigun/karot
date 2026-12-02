@@ -1,9 +1,10 @@
 // Web kodunu www/ klasörüne paketler (Capacitor bu klasörü APK'nın içine koyar).
 import * as esbuild from "esbuild";
-import { mkdirSync, copyFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, copyFileSync, cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
 mkdirSync("www", { recursive: true });
 copyFileSync("src/index.html", "www/index.html");
+cpSync("src/kilavuz", "www/kilavuz", { recursive: true });
 copyFileSync("src/style.css", "www/style.css");
 copyFileSync("src/manifest.webmanifest", "www/manifest.webmanifest");
 mkdirSync("www/icons", { recursive: true });

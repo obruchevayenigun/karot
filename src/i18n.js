@@ -7,7 +7,7 @@ export const DUR = {
 
 const I = {
   tr: {
-    appName: "Karot Takip", tagline: "Elmas karot delme · hakediş", loading: "Yükleniyor…",
+    appName: "Karot Takip", kilavuz: "Kılavuz (PDF)", tagline: "Elmas karot delme · hakediş", loading: "Yükleniyor…",
     offline: "İnternet yok — kayıtlar telefonda tutuluyor, bağlantı gelince gönderilecek.",
     cfgTitle: "Firebase ayarı eksik", cfgText: "src/firebase-config.js dosyasına Firebase bilgileri girilmemiş.",
     login: "Giriş", email: "E-posta", password: "Şifre", forgot: "Şifremi unuttum", firstSetup: "Kayıt ol (yeni hesap)",
@@ -66,7 +66,7 @@ const I = {
     tipP: "Döşeme", tipS: "Perde / duvar", katSuf: ". kat", noFirm: "Firmasız",
   },
   ru: {
-    appName: "Алмазное бурение", tagline: "Учёт отверстий · КС", loading: "Загрузка…",
+    appName: "Алмазное бурение", kilavuz: "Руководство (PDF)", tagline: "Учёт отверстий · КС", loading: "Загрузка…",
     offline: "Нет интернета — записи хранятся в телефоне и отправятся при подключении.",
     cfgTitle: "Не настроен Firebase", cfgText: "В файле src/firebase-config.js не указаны данные Firebase.",
     login: "Вход", email: "E-mail", password: "Пароль", forgot: "Забыли пароль?", firstSetup: "Регистрация (новый аккаунт)",
