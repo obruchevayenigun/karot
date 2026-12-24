@@ -91,7 +91,7 @@ if (configured) {
 /* ---------- durum ---------- */
 const S = {
   user: null, profile: null, firms: {}, fiyat: {}, donem: [], ayar: {}, items: [], users: [], ready: false,
-  filt: "", q: "", firm: "", dn: "", korpus: "", tip: "", online: navigator.onLine, loginMode: "login", ksFirm: "",
+  filt: "", q: "", firm: "", dn: "", korpus: "", tip: "", sira: ls.get("kr-sira", "eski"), online: navigator.onLine, loginMode: "login", ksFirm: "",
 };
 let subs = [], profileUnsub = null, usersUnsub = null, mainStarted = "";
 const stopSubs = () => { subs.forEach((f) => f()); subs = []; mainStarted = ""; };
@@ -193,6 +193,7 @@ function viewMain() {
       ${st ? `<select id="fFirm"></select>` : ""}
       <select id="fDn"></select><select id="fKorpus"></select>
       <select id="fTip"><option value="">${esc(t("allTip"))}</option><option value="P">${esc(t("tipP"))}</option><option value="S">${esc(t("tipS"))}</option></select>
+      <select id="fSira" aria-label="${esc(t("sira"))}"><option value="eski">${esc(t("siraEski"))}</option><option value="yeni">${esc(t("siraYeni"))}</option></select>
     </div>
     <div id="bulk"></div>
     <div class="list" id="list"></div>
@@ -215,6 +216,7 @@ function renderSelects() {
   const fk = $("#fKorpus");
   if (fk) { const ks = [...new Set(S.items.map((k) => String(k.korpus || "")).filter(Boolean))].sort(); fk.innerHTML = `<option value="">${esc(t("allKorpus"))}</option>` + ks.map((k) => `<option value="${esc(k)}">${esc(t("korpus"))} ${esc(k)}</option>`).join(""); fk.value = S.korpus; }
   const ft = $("#fTip"); if (ft) ft.value = S.tip;
+  const fs = $("#fSira"); if (fs) fs.value = S.sira === "yeni" ? "yeni" : "eski";
 }
 const matchQ = (k, q) => !q || [noStr(k), k.tarih && fmt(k.tarih), "Ø" + k.cap, k.cap, k.korpus, k.sekcia, k.etaj, k.yer, k.not, firmAd(k.firmaId), k.acanAd, tipN(k.tip)].join(" ").toLocaleLowerCase().includes(q);
 function baseFilter(k, { firm = true } = {}) {
@@ -243,9 +245,8 @@ function renderList() {
   const tiles = [["bekliyor", "check", n("bekliyor")], ["onay", "closed", n("onay")], ["red", "open", n("red")]];
   stats.innerHTML = tiles.map(([f, cls, v]) => `<button class="stat ${cls}" type="button" data-a="filt" data-f="${f}" aria-pressed="${S.filt === f}"><b>${S.ready ? v : "–"}</b><span>${esc(t("st_" + f))}</span></button>`).join("")
     + `<div class="stat mp"><b>${S.ready ? nf(mp, mp >= 1000 ? 0 : 1) : "–"}</b><span>${esc(t("st_mp"))}</span></div>`;
-  const dOrder = { red: 0, bekliyor: 1, onay: 2 };
   const rows = base.filter((k) => !S.filt || k.durum === S.filt)
-    .sort((a, b) => (isTas() ? (dOrder[a.durum] ?? 9) - (dOrder[b.durum] ?? 9) : (a.durum === "bekliyor" ? 0 : 1) - (b.durum === "bekliyor" ? 0 : 1)) || (a.tarih || "").localeCompare(b.tarih || "") || (a.no || 1e9) - (b.no || 1e9) || (a.olusturma || "").localeCompare(b.olusturma || ""));
+    .sort((a, b) => (S.sira === "yeni" ? -1 : 1) * ((a.tarih || "").localeCompare(b.tarih || "") || (a.no || 1e9) - (b.no || 1e9) || (a.olusturma || "").localeCompare(b.olusturma || "")));
   const bulk = $("#bulk"), pend = rows.filter((k) => k.durum === "bekliyor" && !k._pending);
   if (bulk) bulk.innerHTML = isStaff() && pend.length > 1 ? `<button type="button" class="ok wide" data-a="bulk" data-n="${pend.length}">${esc(t("bulkApprove", pend.length))}</button>` : "";
   if (!S.ready) { list.innerHTML = `<div class="empty">${esc(t("loading"))}</div>`; return; }
@@ -930,6 +931,7 @@ app.addEventListener("input", (e) => {
   if (id === "fDn") { S.dn = e.target.value; renderList(); }
   if (id === "fKorpus") { S.korpus = e.target.value; renderList(); }
   if (id === "fTip") { S.tip = e.target.value; renderList(); }
+  if (id === "fSira") { S.sira = e.target.value; ls.set("kr-sira", S.sira); LIM = 150; renderList(); }
   if (id === "fCap") drawCaps();
   if (["fCap", "fKal", "fAdet", "fFirma"].includes(id)) calc();
   if (id === "ksFirm") { S.ksFirm = e.target.value; renderKs(); }
