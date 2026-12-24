@@ -206,7 +206,7 @@ function renderSelects() {
   const ff = $("#fFirm"); if (ff) { ff.innerHTML = `<option value="">${esc(t("allFirm"))}</option>` + firmList(true).map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join(""); ff.value = S.firm; }
   const fd = $("#fDn");
   if (fd) {
-    const ds = S.donem.filter((d) => !S.firm || d.firmaId === S.firm).sort((a, b) => (a.firmaId || "").localeCompare(b.firmaId || "") || ksSort(b, a));
+    const ds = S.donem.filter((d) => !S.firm || d.firmaId === S.firm).sort((a, b) => (a.firmaId || "").localeCompare(b.firmaId || "") || ksSort(a, b));
     const multi = new Set(ds.map((d) => d.firmaId)).size > 1;
     fd.innerHTML = `<option value="">${esc(t("allDonem"))}</option>` + ds.map((d) => `<option value="${esc(d._id)}">${esc(ksAd(d))}${multi || isStaff() ? " · " + esc(firmAd(d.firmaId)) : ""} (${fmt(d.bas)}–${d.son ? fmt(d.son) : "…"})</option>`).join("") + `<option value="-">${esc(t("noDonem"))}</option>`;
     if (S.dn && S.dn !== "-" && !ds.some((d) => d._id === S.dn)) S.dn = "";
@@ -245,7 +245,7 @@ function renderList() {
     + `<div class="stat mp"><b>${S.ready ? nf(mp, mp >= 1000 ? 0 : 1) : "–"}</b><span>${esc(t("st_mp"))}</span></div>`;
   const dOrder = { red: 0, bekliyor: 1, onay: 2 };
   const rows = base.filter((k) => !S.filt || k.durum === S.filt)
-    .sort((a, b) => (isTas() ? (dOrder[a.durum] ?? 9) - (dOrder[b.durum] ?? 9) : (a.durum === "bekliyor" ? 0 : 1) - (b.durum === "bekliyor" ? 0 : 1)) || (b.tarih || "").localeCompare(a.tarih || "") || (b.no || 0) - (a.no || 0) || (b.olusturma || "").localeCompare(a.olusturma || ""));
+    .sort((a, b) => (isTas() ? (dOrder[a.durum] ?? 9) - (dOrder[b.durum] ?? 9) : (a.durum === "bekliyor" ? 0 : 1) - (b.durum === "bekliyor" ? 0 : 1)) || (a.tarih || "").localeCompare(b.tarih || "") || (a.no || 1e9) - (b.no || 1e9) || (a.olusturma || "").localeCompare(b.olusturma || ""));
   const bulk = $("#bulk"), pend = rows.filter((k) => k.durum === "bekliyor" && !k._pending);
   if (bulk) bulk.innerHTML = isStaff() && pend.length > 1 ? `<button type="button" class="ok wide" data-a="bulk" data-n="${pend.length}">${esc(t("bulkApprove", pend.length))}</button>` : "";
   if (!S.ready) { list.innerHTML = `<div class="empty">${esc(t("loading"))}</div>`; return; }
@@ -433,7 +433,7 @@ function renderKs() {
   const fk = S.items.filter((k) => k.firmaId === fid), onay = fk.filter((k) => k.durum === "onay");
   const out = onay.filter((k) => !donemOf(k, ds)).length;
   const fiyat = S.fiyat[fid];
-  const cards = ds.map((d) => {
+  const cards = ds.slice().reverse().map((d) => {
     const list = onay.filter((k) => donemOf(k, [d])), h = hesapla(list, fiyat);
     const pend = fk.filter((k) => k.durum === "bekliyor" && donemOf(k, [d])).length;
     return `<div class="kscard"><div class="kshead"><b>${esc(ksAd(d))}</b><span>${esc(fmt(d.bas))} – ${d.son ? esc(fmt(d.son)) : esc(t("ksOpen"))}</span>${isStaff() ? `<button type="button" class="link" data-a="ksEdit" data-id="${esc(d._id)}">${esc(t("edit"))}</button>` : ""}</div>
